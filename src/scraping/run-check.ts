@@ -2,8 +2,14 @@ import { createDbFromConfig } from "../lib/db/client";
 import { resolveProductStores } from "../lib/stores";
 import { type TrackedProduct } from "../lib/types";
 import { activateApiResponseLogging } from "./api-response-log";
-import { rotateForCheckRun } from "./check-rotation";
-import { getPriceCheckConfig, isDryRun, isForceAlert, loadProductsFile } from "./config";
+import { selectProductsForCheckRun } from "./check-rotation";
+import {
+  getPriceCheckConfig,
+  isCheckAll,
+  isDryRun,
+  isForceAlert,
+  loadProductsFile,
+} from "./config";
 import {
   FALLBACK_JOB_SETTINGS,
   loadJobSettings,
@@ -15,6 +21,7 @@ import { processOfferSnapshot } from "./process-offer-snapshot";
 export async function runOfferCheck(argv = process.argv): Promise<void> {
   const dryRun = isDryRun(argv);
   const forceAlert = isForceAlert(argv);
+  const checkAll = isCheckAll(argv);
   const config = getPriceCheckConfig(dryRun);
 
   const canUseDb = Boolean(config.supabaseUrl && config.supabaseKey);
@@ -48,12 +55,20 @@ export async function runOfferCheck(argv = process.argv): Promise<void> {
     source = "products.json";
   }
 
-  products = rotateForCheckRun(products);
+  const selection = selectProductsForCheckRun(products, { all: checkAll });
+  products = selection.products;
+
+  const slotLabel =
+    selection.slot === null
+      ? "todos"
+      : `turno ${selection.slot + 1}/${selection.slots}`;
 
   console.log(
-    `Chequeo de precios · productos=${products.length} · source=${source}` +
+    `Chequeo de precios · ${slotLabel} · productos=${products.length}/${selection.totalProducts}` +
+      ` · source=${source}` +
       ` · tiendas=${jobSettings.stores.join(",")}` +
-      ` · dryRun=${dryRun} · force=${forceAlert}`,
+      ` · dryRun=${dryRun} · force=${forceAlert}` +
+      (checkAll ? " · all=true" : ""),
   );
 
   let errors = 0;

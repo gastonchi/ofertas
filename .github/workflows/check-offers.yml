@@ -5,6 +5,11 @@ on:
     # 3 chequeos diarios (hora Argentina, UTC-3): 08:00, 14:00 y 20:00.
     - cron: "0 11,17,23 * * *"
   workflow_dispatch:
+    inputs:
+      check_all:
+        description: Chequear todos los productos en una corrida (sin reparto por turno)
+        type: boolean
+        default: false
 
 jobs:
   check:
@@ -26,6 +31,8 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           ALERT_TO_EMAIL: ${{ secrets.ALERT_TO_EMAIL }}
+          # En schedule: cada corrida cubre ~1/3 de productos (turno 8h / 14h / 20h AR).
+          CHECK_ALL: ${{ github.event_name == 'workflow_dispatch' && inputs.check_all && 'true' || '' }}
         run: npm run check
 
       - name: Upload API response logs
