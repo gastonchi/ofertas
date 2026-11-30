@@ -1,25 +1,28 @@
 import { createDbFromConfig } from "../lib/db/client";
-import { resolveEnabledStores } from "../lib/stores";
+import { resolveProductStores } from "../lib/stores";
 import { type TrackedProduct } from "../lib/types";
 import { activateApiResponseLogging } from "./api-response-log";
-import { getPriceCheckConfig, isDryRun, isForceAlert, loadProductsFile } from "./config";
+import { selectProductsForCheckRun } from "./check-rotation";
+import {
+  getPriceCheckConfig,
+  isCheckAll,
+  isDryRun,
+  isForceAlert,
+  loadProductsFile,
+} from "./config";
 import {
   FALLBACK_JOB_SETTINGS,
   loadJobSettings,
   loadTrackedProducts,
-  recordOfferDetected,
-  savePriceHistory,
-  updateTrackedProductImage,
-  wasAlertSentToday,
 } from "./db";
-import { evaluateOffer } from "./offers/evaluate";
 import { fetchProductStore, sleep } from "./fetch-store";
+import { processOfferSnapshot } from "./process-offer-snapshot";
 
 export async function runOfferCheck(argv = process.argv): Promise<void> {
   const dryRun = isDryRun(argv);
   const forceAlert = isForceAlert(argv);
+  const checkAll = isCheckAll(argv);
   const config = getPriceCheckConfig(dryRun);
-  activateApiResponseLogging();
 
   const canUseDb = Boolean(config.supabaseUrl && config.supabaseKey);
   const db = canUseDb
@@ -52,10 +55,20 @@ export async function runOfferCheck(argv = process.argv): Promise<void> {
     source = "products.json";
   }
 
+  const selection = selectProductsForCheckRun(products, { all: checkAll });
+  products = selection.products;
+
+  const slotLabel =
+    selection.slot === null
+      ? "todos"
+      : `turno ${selection.slot + 1}/${selection.slots}`;
+
   console.log(
-    `Chequeo de precios · productos=${products.length} · source=${source}` +
+    `Chequeo de precios · ${slotLabel} · productos=${products.length}/${selection.totalProducts}` +
+      ` · source=${source}` +
       ` · tiendas=${jobSettings.stores.join(",")}` +
-      ` · dryRun=${dryRun} · force=${forceAlert}`,
+      ` · dryRun=${dryRun} · force=${forceAlert}` +
+      (checkAll ? " · all=true" : ""),
   );
 
   let errors = 0;
@@ -64,7 +77,7 @@ export async function runOfferCheck(argv = process.argv): Promise<void> {
   let pricesSkipped = 0;
 
   for (const product of products) {
-    const stores = resolveEnabledStores(jobSettings.stores);
+    const stores = resolveProductStores(product.stores, jobSettings.stores);
     console.log(`\n→ ${product.name} (${product.ean}) objetivo $${product.target_price}`);
 
     for (const store of stores) {
@@ -89,40 +102,17 @@ export async function runOfferCheck(argv = process.argv): Promise<void> {
             : ""),
       );
 
-      if (db) {
-        const saved = await savePriceHistory(db, snapshot);
-        if (saved === "inserted") pricesInserted += 1;
-        else pricesSkipped += 1;
-        await updateTrackedProductImage(db, snapshot.ean, snapshot.imageUrl);
-      }
+      const processed = await processOfferSnapshot({
+        db,
+        product,
+        snapshot,
+        dryRun,
+        forceAlert,
+      });
 
-      const match = evaluateOffer(product, snapshot);
-      if (!match) continue;
-
-      if (db && !forceAlert && !dryRun) {
-        const already = await wasAlertSentToday(db, match);
-        if (already) {
-          console.log("  (oferta ya registrada hoy con el mismo fingerprint)");
-          continue;
-        }
-      }
-
-      console.log(`  OFERTA: ${match.triggers.map((t) => t.message).join(" | ")}`);
-      if (product.alertsEnabled === false) {
-        console.log("  (alertas desactivadas para este producto)");
-        continue;
-      }
-
-      if (dryRun) {
-        offersDetected += 1;
-        continue;
-      }
-
-      if (db) {
-        await recordOfferDetected(db, match);
-        offersDetected += 1;
-        console.log("  (oferta registrada; email en el horario configurado)");
-      }
+      if (processed.priceSaved === "inserted") pricesInserted += 1;
+      else if (processed.priceSaved === "skipped") pricesSkipped += 1;
+      if (processed.offerRecorded) offersDetected += 1;
     }
   }
 

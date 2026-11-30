@@ -32,6 +32,11 @@ export function isForceAlert(argv = process.argv): boolean {
   return argv.includes("--force") || process.env.FORCE_ALERT === "true";
 }
 
+/** Chequear todos los productos en una sola corrida (p. ej. workflow_dispatch). */
+export function isCheckAll(argv = process.argv): boolean {
+  return argv.includes("--all") || process.env.CHECK_ALL === "true";
+}
+
 export function isIgnoreSchedule(argv = process.argv): boolean {
   return argv.includes("--ignore-schedule") || process.env.IGNORE_SCHEDULE === "true";
 }

@@ -42,3 +42,19 @@ export function parseStores(values: FormDataEntryValue[]): StoreId[] {
 export function resolveEnabledStores(stores: StoreId[] | undefined): StoreId[] {
   return stores?.length ? stores : [...ALL_STORES];
 }
+
+/** Tiendas del producto recortadas a las habilitadas en configuración. */
+export function resolveProductStores(
+  productStores: StoreId[] | undefined,
+  jobStores: StoreId[] | undefined,
+): StoreId[] {
+  const enabled = resolveEnabledStores(jobStores);
+  if (!productStores?.length) return enabled;
+
+  const custom = productStores.filter(isStoreId);
+  if (custom.length === 0) return enabled;
+
+  const allowed = new Set(enabled);
+  const intersection = custom.filter((store) => allowed.has(store));
+  return intersection.length > 0 ? intersection : enabled;
+}

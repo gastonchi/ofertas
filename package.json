@@ -11,6 +11,7 @@
     "check": "tsx src/jobs/check-offers.ts",
     "check:dry": "tsx src/jobs/check-offers.ts --dry-run",
     "check:force": "tsx src/jobs/check-offers.ts --force",
+    "check:all": "tsx src/jobs/check-offers.ts --all",
     "send-alerts": "tsx src/jobs/send-alerts.ts",
     "send-alerts:dry": "tsx src/jobs/send-alerts.ts --dry-run",
     "send-alerts:force": "tsx src/jobs/send-alerts.ts --force",
