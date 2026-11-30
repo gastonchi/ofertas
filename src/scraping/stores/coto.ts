@@ -127,9 +127,13 @@ export async function fetchCotoByEan(ean: string): Promise<OfferSnapshot | null>
 
   const body = parsed as CotoSearchResponse;
   const results = body.response?.results ?? [];
-  const match = results.find(
+  let match = results.find(
     (result) => normalizeEan(result.data?.product_main_ean) === ean,
   );
+
+  if (!match?.data && results.length === 1 && results[0]?.data) {
+    match = results[0];
+  }
 
   if (!match?.data) return null;
 

@@ -327,12 +327,17 @@ export async function refreshProductPriceAction(
     .filter(Boolean)
     .join(" · ");
 
+  const offerNote =
+    result.offersRecorded > 0
+      ? ` · ${result.offersRecorded} oferta(s) registrada(s) para el email`
+      : "";
+
   return {
     saved: result.saved,
     message:
       extras.length > 0
-        ? `Se guardaron ${result.saved} precio(s). ${extras}`
-        : `Se guardaron ${result.saved} precio(s).`,
+        ? `Se guardaron ${result.saved} precio(s).${offerNote} ${extras}`
+        : `Se guardaron ${result.saved} precio(s).${offerNote}`,
   };
 }
 

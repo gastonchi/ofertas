@@ -1,3 +1,4 @@
+import { effectiveUnitPrice } from "../../lib/promotions";
 import type { OfferMatch, OfferSnapshot, OfferTrigger, TrackedProduct } from "../../lib/types";
 
 function roundPct(list: number, price: number): number {
@@ -29,16 +30,23 @@ export function evaluateOffer(
   tracked: TrackedProduct,
   snapshot: OfferSnapshot,
 ): OfferMatch | null {
-  if (!snapshot.available || snapshot.price <= 0) {
+  if (snapshot.price <= 0) {
     return null;
   }
 
   const triggers: OfferTrigger[] = [];
+  const { effective: comparePrice } = effectiveUnitPrice(
+    snapshot.price,
+    snapshot.promotions,
+  );
 
-  if (snapshot.price <= tracked.target_price) {
+  if (comparePrice <= tracked.target_price) {
     triggers.push({
       type: "below_target",
-      message: `Precio $${snapshot.price} ≤ objetivo $${tracked.target_price}`,
+      message:
+        comparePrice < snapshot.price
+          ? `Precio efectivo $${comparePrice} ≤ objetivo $${tracked.target_price} (góndola $${snapshot.price})`
+          : `Precio $${comparePrice} ≤ objetivo $${tracked.target_price}`,
     });
   }
 
@@ -68,7 +76,7 @@ export function evaluateOffer(
   }
 
   const fingerprintParts = triggers.map((t) => {
-    if (t.type === "below_target") return `target:${snapshot.price}`;
+    if (t.type === "below_target") return `target:${comparePrice}`;
     if (t.type === "list_discount") return `list:${snapshot.listPrice}->${snapshot.price}`;
     return `promo:${t.promotionName}`;
   });

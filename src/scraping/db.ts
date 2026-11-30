@@ -89,7 +89,7 @@ export async function loadTrackedProducts(
 ): Promise<TrackedProduct[]> {
   const withAlerts = await db
     .from("tracked_products")
-    .select("name, ean, target_price, active, alerts_enabled")
+    .select("name, ean, target_price, active, alerts_enabled, stores")
     .eq("active", true)
     .order("created_at", { ascending: true });
 
@@ -99,7 +99,7 @@ export async function loadTrackedProducts(
       withAlerts.error.message.includes("alerts_enabled"))
       ? await db
           .from("tracked_products")
-          .select("name, ean, target_price, active")
+          .select("name, ean, target_price, active, stores")
           .eq("active", true)
           .order("created_at", { ascending: true })
       : withAlerts;
@@ -114,13 +114,17 @@ export async function loadTrackedProducts(
       ean: unknown;
       target_price: unknown;
       alerts_enabled?: boolean;
+      stores?: unknown;
     };
+
+    const stores = parseStoreList(data.stores);
 
     return {
       name: String(data.name),
       ean: String(data.ean),
       target_price: Number(data.target_price),
       alertsEnabled: data.alerts_enabled !== false,
+      stores,
     };
   });
 }

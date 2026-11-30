@@ -17,6 +17,7 @@ export type TrackedProduct = {
   ean: string;
   target_price: number;
   alertsEnabled?: boolean;
+  stores?: StoreId[];
 };
 
 export type ProductNameLookupResult = {
