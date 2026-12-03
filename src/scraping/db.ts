@@ -345,7 +345,7 @@ export async function listPendingAlertsForDay(
   const withEmailFilter = await db
     .from("alerts_sent")
     .select("*")
-    .eq("alert_day", day)
+    .lte("alert_day", day)
     .is("emailed_at", null)
     .order("sent_at", { ascending: true });
 

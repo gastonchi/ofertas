@@ -2,9 +2,9 @@ name: Send alert emails
 
 on:
   schedule:
-    # Idealmente cada 15 min (GitHub puede demorar). El job mira día + turno
-    # (mañana/tarde/noche) y envía ofertas pendientes del día si corresponde.
-    - cron: "*/15 * * * *"
+    # Varias disparas en mañana/noche AR (UTC). GitHub no respeta */15 ni horarios exactos.
+    - cron: "15 10,11,12 * * *"
+    - cron: "15 23,0,1 * * *"
   workflow_dispatch:
 
 jobs:

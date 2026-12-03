@@ -1,10 +1,13 @@
 import { createDbFromConfig } from "../lib/db/client";
 import {
   ALERT_SHIFT_LABELS,
+  DEFAULT_ALERT_DAYS,
   argentinaShift,
   argentinaTimeLabel,
   argentinaWeekday,
   isAlertSendTime,
+  isWeekday,
+  type Weekday,
 } from "../lib/schedule";
 import { offerMatchFromAlertRow } from "./alerts/from-row";
 import { getSendAlertsConfig, isDryRun, isForceAlert, isIgnoreSchedule } from "./config";
@@ -16,6 +19,13 @@ import {
   markAlertsEmailed,
 } from "./db";
 import { sendAlertEmail } from "./notify/gmail";
+
+function isAlertDayEnabled(days: readonly string[], date = new Date()): boolean {
+  const enabledDays = days.filter(isWeekday);
+  const checkDays: Weekday[] =
+    enabledDays.length > 0 ? (enabledDays as Weekday[]) : [...DEFAULT_ALERT_DAYS];
+  return checkDays.includes(argentinaWeekday(date));
+}
 
 export async function runSendAlerts(argv = process.argv): Promise<void> {
   const dryRun = isDryRun(argv);
@@ -37,18 +47,6 @@ export async function runSendAlerts(argv = process.argv): Promise<void> {
     : { ...FALLBACK_JOB_SETTINGS, alertEmail: config.alertTo };
 
   const shift = argentinaShift();
-  const shouldSend =
-    forceSend ||
-    isAlertSendTime(jobSettings.alertDays, jobSettings.alertHours);
-
-  if (!shouldSend) {
-    const shiftLabel = shift ? ALERT_SHIFT_LABELS[shift] : "fuera de turno";
-    console.log(
-      `Fuera de turno de email (AR ${argentinaWeekday()} ${argentinaTimeLabel()}, ${shiftLabel}). ` +
-        `Config: ${jobSettings.alertDays.join(",")} @ ${jobSettings.alertHours.join(",")}.`,
-    );
-    return;
-  }
 
   if (!db) {
     console.log("Sin base de datos; no hay alertas pendientes.");
@@ -57,13 +55,27 @@ export async function runSendAlerts(argv = process.argv): Promise<void> {
 
   const day = argentinaDay();
   const pending = await listPendingAlertsForDay(db, day);
+  const hasPending = pending.length > 0;
+  const dayEnabled = isAlertDayEnabled(jobSettings.alertDays);
+  const inShift = isAlertSendTime(jobSettings.alertDays, jobSettings.alertHours);
+  const shouldSendEmail =
+    forceSend || inShift || (hasPending && dayEnabled);
+
+  if (!shouldSendEmail) {
+    const shiftLabel = shift ? ALERT_SHIFT_LABELS[shift] : "fuera de turno";
+    console.log(
+      `Fuera de turno de email (AR ${argentinaWeekday()} ${argentinaTimeLabel()}, ${shiftLabel}). ` +
+        `Config: ${jobSettings.alertDays.join(",")} @ ${jobSettings.alertHours.join(",")}.`,
+    );
+    return;
+  }
   const matches = pending
     .map(offerMatchFromAlertRow)
     .filter((match): match is NonNullable<typeof match> => match !== null);
 
   if (matches.length === 0) {
     console.log(
-      `Sin alertas pendientes de email para ${day}` +
+      `Sin alertas pendientes de email hasta ${day}` +
         (shift ? ` (turno ${ALERT_SHIFT_LABELS[shift]})` : "") +
         ".",
     );
