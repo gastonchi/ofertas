@@ -70,6 +70,9 @@ Mismas env vars que arriba.
 
 ## GitHub Actions
 
-Cron cada hora. El job lee Configuración y **sale sin scrapear** si no es un día/horario elegido (hora Argentina, en punto: 08:00, 20:00, …).
+Dos workflows en `.github/workflows/`:
 
-Por defecto: todos los días a las 08:00 y 20:00. Un run manual (“Run workflow”) ignora la ventana para poder probar.
+- **Check offers:** 3 veces al día (≈08:00, 14:00 y 20:00 Argentina). Cada corrida consulta un tercio de los productos; solo persiste si hubo cambio respecto a lo último en base.
+- **Send alert emails:** muchas corridas entre 07:00 y 22:00 Argentina; envía **como mucho un mail por día** con todas las ofertas pendientes. Respeta los días habilitados en Configuración.
+
+Un run manual de “Send alert emails” ignora la ventana horaria (`IGNORE_SCHEDULE`) para poder probar.

@@ -177,6 +177,28 @@ export function argentinaShift(date = new Date()): AlertShift | null {
   return shiftFromHour(hour);
 }
 
+/** Ventana habitual en la que alguien revisa el correo (hora Argentina, inclusive). */
+export const EMAIL_DELIVERY_FIRST_HOUR = 7;
+export const EMAIL_DELIVERY_LAST_HOUR = 22;
+
+export function argentinaHourNumber(date = new Date()): number {
+  return Number(argentinaHour(date));
+}
+
+export function isEmailDeliveryWindow(date = new Date()): boolean {
+  const hour = argentinaHourNumber(date);
+  return hour >= EMAIL_DELIVERY_FIRST_HOUR && hour <= EMAIL_DELIVERY_LAST_HOUR;
+}
+
+export function isAlertWeekdayEnabled(
+  days: readonly string[],
+  date = new Date(),
+): boolean {
+  const enabledDays = days.filter(isWeekday);
+  const checkDays = enabledDays.length > 0 ? enabledDays : DEFAULT_ALERT_DAYS;
+  return checkDays.includes(argentinaWeekday(date));
+}
+
 /**
  * ¿Corresponde enviar ahora? Día habilitado + turno actual (mañana/tarde/noche)
  * entre los turnos configurados. No depende de un minuto exacto.

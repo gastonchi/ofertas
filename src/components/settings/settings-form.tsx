@@ -4,9 +4,6 @@ import { useActionState } from "react";
 import { ALL_STORES, type AppSettings } from "@/lib/types";
 import { StoreLogo } from "@/components/ui/store-logo";
 import {
-  ALERT_SHIFTS,
-  ALERT_SHIFT_LABELS,
-  ALERT_SHIFT_RANGES,
   DEFAULT_ALERT_DAYS,
   DEFAULT_ALERT_SHIFTS,
   normalizeAlertShifts,
@@ -89,31 +86,15 @@ export function SettingsForm({
           ))}
         </div>
       </fieldset>
-      <fieldset className="stores-fieldset">
-        <legend>Turnos de email (Argentina)</legend>
-        <p className="muted" style={{ margin: "0 0 0.65rem", fontSize: "0.85rem" }}>
-          Los precios se consultan 3 veces al día. El email se manda en el próximo
-          turno elegido con las ofertas pendientes de ese día (una sola vez por
-          turno). No hace falta un horario exacto: GitHub dispara el job cuando
-          puede.
-        </p>
-        <div className="days-grid">
-          {ALERT_SHIFTS.map((shift) => (
-            <label key={shift} className="check-label">
-              <input
-                type="checkbox"
-                name="alert_hours"
-                value={shift}
-                defaultChecked={selectedShifts.includes(shift)}
-              />
-              {ALERT_SHIFT_LABELS[shift]}
-              <span className="muted" style={{ fontSize: "0.8rem" }}>
-                {ALERT_SHIFT_RANGES[shift].hint}
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <p className="muted" style={{ margin: "0 0 1rem", fontSize: "0.85rem" }}>
+        Los precios se chequean 3 veces al día (jobs separados). El email es un solo
+        resumen por día, con ofertas acumuladas, en horario de 07:00 a 22:00 (Argentina).
+      </p>
+      {(selectedShifts.length > 0 ? selectedShifts : [...DEFAULT_ALERT_SHIFTS]).map(
+        (shift) => (
+          <input key={shift} type="hidden" name="alert_hours" value={shift} />
+        ),
+      )}
       {state.error ? <p className="form-error">{state.error}</p> : null}
       {state.success ? <p className="form-success">{state.success}</p> : null}
       <button type="submit" className="btn-primary" disabled={pending}>

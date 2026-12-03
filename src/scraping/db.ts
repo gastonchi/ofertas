@@ -338,6 +338,38 @@ export async function recordOfferDetected(
   }
 }
 
+/** Medianoche a medianoche en Argentina (UTC-3 sin DST). */
+export function argentinaDayUtcRange(day: string): {
+  startIso: string;
+  endIso: string;
+} {
+  const [year, month, dayNum] = day.split("-").map(Number);
+  const start = new Date(Date.UTC(year, month - 1, dayNum, 3, 0, 0, 0));
+  const end = new Date(Date.UTC(year, month - 1, dayNum + 1, 3, 0, 0, 0));
+  return { startIso: start.toISOString(), endIso: end.toISOString() };
+}
+
+export async function wasAlertEmailSentOnDay(
+  db: SupabaseClient,
+  day = argentinaDay(),
+): Promise<boolean> {
+  const { startIso, endIso } = argentinaDayUtcRange(day);
+  const { data, error } = await db
+    .from("alerts_sent")
+    .select("id")
+    .not("emailed_at", "is", null)
+    .gte("emailed_at", startIso)
+    .lt("emailed_at", endIso)
+    .limit(1);
+
+  if (error) {
+    throw new Error(`Supabase alerts_sent digest check: ${error.message}`);
+  }
+
+  return (data?.length ?? 0) > 0;
+}
+
+/** Ofertas detectadas aún sin incluir en un email (día acumulado, incluye días anteriores colgados). */
 export async function listPendingAlertsForDay(
   db: SupabaseClient,
   day = argentinaDay(),
