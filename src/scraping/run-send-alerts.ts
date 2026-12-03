@@ -4,7 +4,6 @@ import {
   EMAIL_DELIVERY_LAST_HOUR,
   argentinaTimeLabel,
   argentinaWeekday,
-  isAlertWeekdayEnabled,
   isEmailDeliveryWindow,
 } from "../lib/schedule";
 import { offerMatchFromAlertRow } from "./alerts/from-row";
@@ -39,16 +38,9 @@ export async function runSendAlerts(argv = process.argv): Promise<void> {
     : { ...FALLBACK_JOB_SETTINGS, alertEmail: config.alertTo };
 
   const day = argentinaDay();
-  const dayEnabled = isAlertWeekdayEnabled(jobSettings.alertDays);
   const inDeliveryWindow = isEmailDeliveryWindow();
 
   if (!forceSend) {
-    if (!dayEnabled) {
-      console.log(
-        `Día sin envío de email (AR ${argentinaWeekday()}). Config: ${jobSettings.alertDays.join(",")}.`,
-      );
-      return;
-    }
     if (!inDeliveryWindow) {
       console.log(
         `Fuera de ventana de email (AR ${argentinaWeekday()} ${argentinaTimeLabel()}). ` +

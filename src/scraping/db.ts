@@ -1,14 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isStoreId } from "../lib/stores";
 import {
-  DEFAULT_ALERT_DAYS,
-  DEFAULT_ALERT_SHIFTS,
-  isWeekday,
-  normalizeAlertShifts,
-  type AlertShift,
-  type Weekday,
-} from "../lib/schedule";
-import {
   ALL_STORES,
   type AlertRow,
   type OfferMatch,
@@ -21,15 +13,10 @@ import { promotionsForStorage } from "../lib/promotions";
 export type JobSettings = {
   alertEmail?: string;
   stores: StoreId[];
-  alertDays: Weekday[];
-  /** Valores en DB (`alert_hours`): morning | afternoon | evening (o HH:MM legado). */
-  alertHours: AlertShift[];
 };
 
 export const FALLBACK_JOB_SETTINGS: JobSettings = {
   stores: [...ALL_STORES],
-  alertDays: [...DEFAULT_ALERT_DAYS],
-  alertHours: [...DEFAULT_ALERT_SHIFTS],
 };
 
 function parseStoreList(value: unknown): StoreId[] {
@@ -38,43 +25,21 @@ function parseStoreList(value: unknown): StoreId[] {
   return stores.length > 0 ? stores : [...ALL_STORES];
 }
 
-function parseDayList(value: unknown): Weekday[] {
-  if (!Array.isArray(value)) return [...DEFAULT_ALERT_DAYS];
-  const days = value.map(String).filter(isWeekday);
-  return days.length > 0 ? days : [...DEFAULT_ALERT_DAYS];
-}
-
-function parseHourList(value: unknown): AlertShift[] {
-  return normalizeAlertShifts(value);
-}
-
 function settingsFromRow(
   row: {
     alert_email?: string | null;
     default_stores?: unknown;
-    alert_days?: unknown;
-    alert_hours?: unknown;
   } | null,
   fallbackEmail?: string,
 ): JobSettings {
   return {
     alertEmail: row?.alert_email || fallbackEmail,
     stores: parseStoreList(row?.default_stores),
-    alertDays: parseDayList(row?.alert_days),
-    alertHours: parseHourList(row?.alert_hours),
   };
 }
 
 function isMissingRelation(error: { code?: string; message: string }): boolean {
   return error.code === "PGRST205" || error.message.includes("app_settings");
-}
-
-function isMissingColumn(error: { code?: string; message: string }): boolean {
-  return (
-    error.code === "PGRST204" ||
-    error.message.includes("alert_days") ||
-    error.message.includes("alert_hours")
-  );
 }
 
 export function isMissingImageUrlColumn(error: {
@@ -133,40 +98,22 @@ export async function loadJobSettings(
   db: SupabaseClient,
   fallbackEmail?: string,
 ): Promise<JobSettings> {
-  const full = await db
-    .from("app_settings")
-    .select("alert_email, default_stores, alert_days, alert_hours")
-    .order("updated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (!full.error) {
-    return settingsFromRow(full.data, fallbackEmail);
-  }
-
-  if (isMissingRelation(full.error)) {
-    return { ...FALLBACK_JOB_SETTINGS, alertEmail: fallbackEmail };
-  }
-
-  if (!isMissingColumn(full.error)) {
-    throw new Error(`Supabase app_settings: ${full.error.message}`);
-  }
-
-  const legacy = await db
+  const { data, error } = await db
     .from("app_settings")
     .select("alert_email, default_stores")
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
 
-  if (legacy.error) {
-    if (isMissingRelation(legacy.error)) {
-      return { ...FALLBACK_JOB_SETTINGS, alertEmail: fallbackEmail };
-    }
-    throw new Error(`Supabase app_settings: ${legacy.error.message}`);
+  if (!error) {
+    return settingsFromRow(data, fallbackEmail);
   }
 
-  return settingsFromRow(legacy.data, fallbackEmail);
+  if (isMissingRelation(error)) {
+    return { ...FALLBACK_JOB_SETTINGS, alertEmail: fallbackEmail };
+  }
+
+  throw new Error(`Supabase app_settings: ${error.message}`);
 }
 
 export async function loadAlertEmail(

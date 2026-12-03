@@ -4,14 +4,6 @@ import { useActionState } from "react";
 import { ALL_STORES, type AppSettings } from "@/lib/types";
 import { StoreLogo } from "@/components/ui/store-logo";
 import {
-  DEFAULT_ALERT_DAYS,
-  DEFAULT_ALERT_SHIFTS,
-  normalizeAlertShifts,
-  WEEKDAYS,
-  WEEKDAY_LABELS,
-  type AlertShift,
-} from "@/lib/schedule";
-import {
   updateSettingsAction,
   type SettingsActionState,
 } from "@/modules/settings/actions";
@@ -29,12 +21,6 @@ export function SettingsForm({
   const selectedStores = settings?.default_stores?.length
     ? settings.default_stores
     : [...ALL_STORES];
-  const selectedDays = settings?.alert_days?.length
-    ? settings.alert_days
-    : [...DEFAULT_ALERT_DAYS];
-  const selectedShifts: AlertShift[] = settings?.alert_hours?.length
-    ? normalizeAlertShifts(settings.alert_hours)
-    : [...DEFAULT_ALERT_SHIFTS];
 
   return (
     <form action={action} className="product-form">
@@ -70,31 +56,6 @@ export function SettingsForm({
           ))}
         </div>
       </fieldset>
-      <fieldset className="stores-fieldset">
-        <legend>Días de alerta</legend>
-        <div className="days-grid">
-          {WEEKDAYS.map((day) => (
-            <label key={day} className="check-label">
-              <input
-                type="checkbox"
-                name="alert_days"
-                value={day}
-                defaultChecked={selectedDays.includes(day)}
-              />
-              {WEEKDAY_LABELS[day]}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <p className="muted" style={{ margin: "0 0 1rem", fontSize: "0.85rem" }}>
-        Los precios se chequean 3 veces al día (jobs separados). El email es un solo
-        resumen por día, con ofertas acumuladas, en horario de 07:00 a 22:00 (Argentina).
-      </p>
-      {(selectedShifts.length > 0 ? selectedShifts : [...DEFAULT_ALERT_SHIFTS]).map(
-        (shift) => (
-          <input key={shift} type="hidden" name="alert_hours" value={shift} />
-        ),
-      )}
       {state.error ? <p className="form-error">{state.error}</p> : null}
       {state.success ? <p className="form-success">{state.success}</p> : null}
       <button type="submit" className="btn-primary" disabled={pending}>

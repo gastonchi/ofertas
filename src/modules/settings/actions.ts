@@ -3,14 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { requireAuth } from "@/lib/auth";
 import { createDb } from "@/lib/db/client";
-import {
-  DEFAULT_ALERT_DAYS,
-  DEFAULT_ALERT_SHIFTS,
-  isWeekday,
-  normalizeAlertShifts,
-  parseAlertShifts,
-  parseWeekdays,
-} from "@/lib/schedule";
 import { isStoreId, parseStores } from "@/lib/stores";
 import { ALL_STORES, type AppSettings } from "@/lib/types";
 
@@ -25,16 +17,11 @@ function normalizeSettings(row: Record<string, unknown> | null): AppSettings | n
   const stores = Array.isArray(row.default_stores)
     ? row.default_stores.map(String).filter(isStoreId)
     : [];
-  const days = Array.isArray(row.alert_days)
-    ? row.alert_days.map(String).filter(isWeekday)
-    : [];
 
   return {
     id: String(row.id),
     alert_email: typeof row.alert_email === "string" ? row.alert_email : null,
     default_stores: stores.length > 0 ? stores : [...ALL_STORES],
-    alert_days: days.length > 0 ? days : [...DEFAULT_ALERT_DAYS],
-    alert_hours: normalizeAlertShifts(row.alert_hours),
     updated_at: String(row.updated_at ?? ""),
   };
 }
@@ -44,7 +31,7 @@ export async function getSettings(): Promise<AppSettings | null> {
   const db = createDb();
   const { data, error } = await db
     .from("app_settings")
-    .select("*")
+    .select("id, alert_email, default_stores, updated_at")
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -67,8 +54,6 @@ export async function updateSettingsAction(
 
   const alert_email = String(formData.get("alert_email") ?? "").trim();
   const default_stores = parseStores(formData.getAll("default_stores"));
-  const alert_days = parseWeekdays(formData.getAll("alert_days"));
-  const alert_hours = parseAlertShifts(formData.getAll("alert_hours"));
 
   if (alert_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(alert_email)) {
     return { error: "El email no es válido." };
@@ -89,8 +74,6 @@ export async function updateSettingsAction(
   const payload = {
     alert_email: alert_email || null,
     default_stores,
-    alert_days,
-    alert_hours,
   };
 
   const query = existing.data?.id
@@ -103,12 +86,6 @@ export async function updateSettingsAction(
       return {
         error:
           "Falta la tabla app_settings. Ejecutá supabase/schema.sql en el SQL Editor.",
-      };
-    }
-    if (error.code === "PGRST204" || error.message.includes("alert_days") || error.message.includes("alert_hours")) {
-      return {
-        error:
-          "Faltan columnas de horario. Ejecutá supabase/schema.sql en el SQL Editor.",
       };
     }
     return { error: error.message };

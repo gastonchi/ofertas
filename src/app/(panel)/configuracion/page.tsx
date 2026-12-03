@@ -23,9 +23,9 @@ export default async function SettingsPage() {
           <h2>Alertas</h2>
         </div>
         <p className="muted" style={{ marginTop: 0 }}>
-          El job lee esta configuración primero: qué tiendas consultar, qué días
-          y a qué hora (Argentina). Cada producto puede limitar todavía más las
-          tiendas.
+          Destino del mail y tiendas por defecto para el job. Los horarios de
+          chequeo y envío se definen en los workflows de GitHub. Cada producto
+          puede limitar todavía más las tiendas.
         </p>
         <p className={gmailReady ? "empty-state" : "setup-banner"}>
           Envío de mail: {gmailReady ? "configurado" : "faltan GMAIL_USER / GMAIL_APP_PASSWORD"}

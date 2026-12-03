@@ -1,5 +1,3 @@
-import type { Weekday } from "./schedule";
-
 export const ALL_STORES = [
   "carrefour",
   "coto",
@@ -161,8 +159,6 @@ export type AppSettings = {
   id: string;
   alert_email: string | null;
   default_stores: StoreId[];
-  alert_days: Weekday[];
-  alert_hours: string[];
   updated_at: string;
 };
 
