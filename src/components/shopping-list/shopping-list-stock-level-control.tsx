@@ -38,7 +38,7 @@ export function ShoppingListStockLevelControl({
 
   return (
     <select
-      className="shopping-list-stock-select"
+      className={`shopping-list-stock-select stock-level-pill stock-level-pill--${local}`}
       value={local}
       disabled={disabled || pending}
       aria-label="Urgencia de compra"
